@@ -22,8 +22,8 @@ pipeline {
             steps {
                 withSonarQubeEnv('SonarQube') {
                     sh '''
-                    mkdir -p .scannerwork
-                    docker run --rm --network host --user "$(id -u):$(id -g)" -v "$(pwd):/usr/src" sonarsource/sonar-scanner-cli -Dsonar.projectKey=ecommerce-app -Dsonar.sources=. -Dsonar.working.directory=/usr/src/.scannerwork -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_AUTH_TOKEN
+                    mkdir -p .sonar .scannerwork
+                    docker run --rm --network host --user "$(id -u):$(id -g)" -e SONAR_USER_HOME=/usr/src/.sonar -v "$(pwd):/usr/src" sonarsource/sonar-scanner-cli -Dsonar.projectKey=ecommerce-app -Dsonar.sources=. -Dsonar.working.directory=/usr/src/.scannerwork -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_AUTH_TOKEN
                     '''
                 }
                 timeout(time: 5, unit: 'MINUTES') {
