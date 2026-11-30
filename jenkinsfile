@@ -21,15 +21,7 @@ pipeline {
         stage('3. SonarQube Scan') {
             steps {
                 withSonarQubeEnv('SonarQube') {
-                    sh '''
-                    docker run --rm --network host \
-                      -e SONAR_HOST_URL="${http://3.231.223.121:9000}" \
-                      -e SONAR_TOKEN="${squ_093cbbfc20f0bb2ffc160d530a1dd065df4a5cf1}" \
-                      -v "$(pwd):/usr/src" \
-                      sonarsource/sonar-scanner-cli \
-                      -Dsonar.projectKey=ecommerce-app \
-                      -Dsonar.sources=.
-                    '''
+                    sh 'docker run --rm --network host -v "$(pwd):/usr/src" sonarsource/sonar-scanner-cli -Dsonar.projectKey=ecommerce-app -Dsonar.sources=. -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.token=$SONAR_AUTH_TOKEN'
                 }
                 timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
