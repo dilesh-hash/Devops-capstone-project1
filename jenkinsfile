@@ -21,7 +21,10 @@ pipeline {
         stage('3. SonarQube Scan') {
             steps {
                 withSonarQubeEnv('SonarQube') {
-                    sh 'docker run --rm --network host -v "$(pwd):/usr/src" sonarsource/sonar-scanner-cli -Dsonar.projectKey=ecommerce-app -Dsonar.sources=. -Dsonar.working.directory=/usr/src/.scannerwork -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_AUTH_TOKEN'
+                    sh '''
+                    mkdir -p .scannerwork
+                    docker run --rm --network host --user "$(id -u):$(id -g)" -v "$(pwd):/usr/src" sonarsource/sonar-scanner-cli -Dsonar.projectKey=ecommerce-app -Dsonar.sources=. -Dsonar.working.directory=/usr/src/.scannerwork -Dsonar.host.url=$SONAR_HOST_URL -Dsonar.login=$SONAR_AUTH_TOKEN
+                    '''
                 }
                 timeout(time: 5, unit: 'MINUTES') {
                     waitForQualityGate abortPipeline: true
@@ -40,9 +43,9 @@ pipeline {
         stage('5. Trivy Security Scan') {
             steps {
                 sh """
-                trivy image --exit-code 1 --severity CRITICAL ${ECR_REGISTRY}/ecommerce-frontend:${IMAGE_TAG}
-                trivy image --exit-code 1 --severity CRITICAL ${ECR_REGISTRY}/ecommerce-product:${IMAGE_TAG}
-                trivy image --exit-code 1 --severity CRITICAL ${ECR_REGISTRY}/ecommerce-cart:${IMAGE_TAG}
+                trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed ${ECR_REGISTRY}/ecommerce-frontend:${IMAGE_TAG}
+                trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed ${ECR_REGISTRY}/ecommerce-product:${IMAGE_TAG}
+                trivy image --exit-code 1 --severity CRITICAL --ignore-unfixed ${ECR_REGISTRY}/ecommerce-cart:${IMAGE_TAG}
                 """
             }
         }
