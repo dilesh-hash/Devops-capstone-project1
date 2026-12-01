@@ -1,6 +1,7 @@
+const PROTOCOL = window.location.protocol === 'https:' ? 'https:' : 'http:'; // NOSONAR
 const API_HOST = window.location.hostname || 'localhost';
-const PRODUCT_API = `http://${API_HOST}:5001`;
-const CART_API = `http://${API_HOST}:5002`;
+const PRODUCT_API = `${PROTOCOL}//${API_HOST}:5001`;
+const CART_API = `${PROTOCOL}//${API_HOST}:5002`;
 
 let allProducts = [];
 let currentCategory = 'All';
@@ -11,7 +12,8 @@ async function checkHealth() {
         if (resP.ok) {
             document.getElementById('status-product').innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Products (:5001)`;
         }
-    } catch {
+    } catch (err) {
+        console.warn('Product health check failed:', err);
         document.getElementById('status-product').innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-500"></span> Products (:5001)`;
     }
 
@@ -20,7 +22,8 @@ async function checkHealth() {
         if (resC.ok) {
             document.getElementById('status-cart').innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Cart + Redis (:5002)`;
         }
-    } catch {
+    } catch (err) {
+        console.warn('Cart health check failed:', err);
         document.getElementById('status-cart').innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-500"></span> Cart (:5002)`;
     }
 }
@@ -29,10 +32,13 @@ async function loadProducts() {
     const grid = document.getElementById('productGrid');
     try {
         const response = await fetch(`${PRODUCT_API}/products`);
-        if (!response.ok) throw new Error('Product API error');
+        if (!response.ok) {
+            throw new Error('Product API error');
+        }
         allProducts = await response.json();
         renderProducts(allProducts);
-    } catch {
+    } catch (err) {
+        console.error('Failed to load products:', err);
         grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border border-rose-100 shadow-xs">
             <i class="fa-solid fa-plug-circle-xmark text-rose-500 text-4xl mb-3"></i>
             <p class="font-bold text-slate-800 text-lg">Product Service Unreachable (Port 5001)</p>
@@ -106,7 +112,9 @@ function filterProducts() {
 async function loadCart() {
     try {
         const res = await fetch(`${CART_API}/cart`);
-        if (!res.ok) return;
+        if (!res.ok) {
+            return;
+        }
         const data = await res.json();
         document.getElementById('cartBadge').innerText = data.total_items || 0;
         document.getElementById('cartTotal').innerText = `₹${data.total_amount || 0}`;
@@ -137,8 +145,8 @@ async function loadCart() {
                 </div>
             </div>
         `).join('');
-    } catch {
-        // Silent fail while service boots
+    } catch (err) {
+        console.warn('Cart sync pending:', err);
     }
 }
 
@@ -149,10 +157,13 @@ async function addToCart(product) {
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(product)
         });
-        if (!res.ok) throw new Error();
+        if (!res.ok) {
+            throw new Error('Failed to add item');
+        }
         showToast(`Added ${product.name} to cart`);
         loadCart();
-    } catch {
+    } catch (err) {
+        console.error('Add to cart error:', err);
         showToast("Cart Service offline (Port 5002)");
     }
 }
@@ -165,7 +176,8 @@ async function updateQty(id, change) {
             body: JSON.stringify({ id, change })
         });
         loadCart();
-    } catch {
+    } catch (err) {
+        console.error('Update qty error:', err);
         showToast("Unable to update cart");
     }
 }
@@ -181,7 +193,8 @@ async function checkout() {
         loadCart();
         toggleCart();
         showToast("Order placed successfully!");
-    } catch {
+    } catch (err) {
+        console.error('Checkout error:', err);
         showToast("Checkout failed. Try again.");
     }
 }
