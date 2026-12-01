@@ -25,4 +25,4 @@
   shell: aws ecr get-login-password --region {{ aws_region }} | docker login --username AWS --password-stdin {{ ecr_registry }}
 
 - name: Run containers
-  shell: docker-compose -f /opt/ecommerce/docker-compose.yml up -d
+  shell: docker compose -f /opt/ecommerce/docker-compose.yml up -d
