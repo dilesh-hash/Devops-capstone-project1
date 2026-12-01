@@ -1,37 +1,133 @@
-const PROTOCOL = window.location.protocol === 'https:' ? 'https:' : 'http:'; // NOSONAR
-const API_HOST = window.location.hostname || 'localhost';
-const PRODUCT_API = `${PROTOCOL}//${API_HOST}:5001`;
-const CART_API = `${PROTOCOL}//${API_HOST}:5002`;
+const buildServiceUrl = (port, path) => {
+    const url = new URL(window.location.origin);
+    url.port = String(port);
+    url.pathname = path;
+    return url.toString();
+};
 
 let allProducts = [];
 let currentCategory = 'All';
 
+function updateStatusBadge(elementId, label, isOnline) {
+    const el = document.getElementById(elementId);
+    if (!el) {
+        return;
+    }
+    el.replaceChildren();
+    const dot = document.createElement('span');
+    dot.className = isOnline ? 'dot dot-green' : 'dot dot-red';
+    el.appendChild(dot);
+    el.appendChild(document.createTextNode(` ${label}`));
+}
+
 async function checkHealth() {
     try {
-        const resP = await fetch(`${PRODUCT_API}/health`);
-        if (resP.ok) {
-            document.getElementById('status-product').innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Products (:5001)`;
-        }
+        const resP = await fetch(buildServiceUrl(5001, '/health'));
+        updateStatusBadge('status-product', 'Products (:5001)', resP.ok);
     } catch (err) {
         console.warn('Product health check failed:', err);
-        document.getElementById('status-product').innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-500"></span> Products (:5001)`;
+        updateStatusBadge('status-product', 'Products (:5001)', false);
     }
 
     try {
-        const resC = await fetch(`${CART_API}/health`);
-        if (resC.ok) {
-            document.getElementById('status-cart').innerHTML = `<span class="h-2 w-2 rounded-full bg-emerald-400"></span> Cart + Redis (:5002)`;
-        }
+        const resC = await fetch(buildServiceUrl(5002, '/health'));
+        updateStatusBadge('status-cart', 'Cart + Redis (:5002)', resC.ok);
     } catch (err) {
         console.warn('Cart health check failed:', err);
-        document.getElementById('status-cart').innerHTML = `<span class="h-2 w-2 rounded-full bg-rose-500"></span> Cart (:5002)`;
+        updateStatusBadge('status-cart', 'Cart (:5002)', false);
     }
+}
+
+function showMessageBox(container, title, subtitle) {
+    container.replaceChildren();
+    const box = document.createElement('div');
+    box.className = 'empty-state';
+
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+
+    const desc = document.createElement('p');
+    desc.textContent = subtitle;
+
+    box.appendChild(heading);
+    box.appendChild(desc);
+    container.appendChild(box);
+}
+
+function createProductCard(product) {
+    const card = document.createElement('article');
+    card.className = 'product-card';
+
+    const imgWrap = document.createElement('div');
+    imgWrap.className = 'product-img-wrap';
+
+    const img = document.createElement('img');
+    img.src = product.image;
+    img.alt = product.name;
+    img.loading = 'lazy';
+    imgWrap.appendChild(img);
+
+    if (product.badge) {
+        const badge = document.createElement('span');
+        badge.className = 'product-badge';
+        badge.textContent = product.badge;
+        imgWrap.appendChild(badge);
+    }
+
+    const body = document.createElement('div');
+    body.className = 'product-body';
+
+    const topInfo = document.createElement('div');
+    const cat = document.createElement('span');
+    cat.className = 'product-cat';
+    cat.textContent = product.category;
+
+    const title = document.createElement('h4');
+    title.className = 'product-title';
+    title.textContent = product.name;
+
+    const unit = document.createElement('p');
+    unit.className = 'product-unit';
+    unit.textContent = product.unit;
+
+    topInfo.append(cat, title, unit);
+
+    const footer = document.createElement('div');
+    footer.className = 'product-footer';
+
+    const price = document.createElement('span');
+    price.className = 'product-price';
+    price.textContent = `₹${product.price}`;
+
+    const addBtn = document.createElement('button');
+    addBtn.type = 'button';
+    addBtn.className = 'add-btn';
+    addBtn.textContent = '+ Add';
+    addBtn.addEventListener('click', () => addToCart(product));
+
+    footer.append(price, addBtn);
+    body.append(topInfo, footer);
+    card.append(imgWrap, body);
+    return card;
+}
+
+function renderProducts(products) {
+    const grid = document.getElementById('productGrid');
+    if (products.length === 0) {
+        showMessageBox(grid, 'No matching grocery items found', 'Try a different search term or category.');
+        return;
+    }
+
+    grid.replaceChildren();
+    products.forEach((product) => {
+        grid.appendChild(createProductCard(product));
+    });
 }
 
 async function loadProducts() {
     const grid = document.getElementById('productGrid');
     try {
-        const response = await fetch(`${PRODUCT_API}/products`);
+        const response = await fetch(buildServiceUrl(5001, '/products'));
         if (!response.ok) {
             throw new Error('Product API error');
         }
@@ -39,112 +135,91 @@ async function loadProducts() {
         renderProducts(allProducts);
     } catch (err) {
         console.error('Failed to load products:', err);
-        grid.innerHTML = `<div class="col-span-full text-center py-12 bg-white rounded-2xl border border-rose-100 shadow-xs">
-            <i class="fa-solid fa-plug-circle-xmark text-rose-500 text-4xl mb-3"></i>
-            <p class="font-bold text-slate-800 text-lg">Product Service Unreachable (Port 5001)</p>
-            <p class="text-sm text-slate-500 mt-1">Verify that the product-service container is running and EC2 security group allows TCP 5001.</p>
-        </div>`;
+        showMessageBox(
+            grid,
+            'Product Service Unreachable (Port 5001)',
+            'Verify that the product-service container is running and TCP port 5001 is open.'
+        );
     }
-}
-
-function renderProducts(products) {
-    const grid = document.getElementById('productGrid');
-    if (products.length === 0) {
-        grid.innerHTML = `<div class="col-span-full text-center py-14 text-slate-500">
-            <i class="fa-solid fa-magnifying-glass text-3xl text-slate-300 mb-2"></i>
-            <p class="font-medium">No matching grocery items found.</p>
-        </div>`;
-        return;
-    }
-
-    grid.innerHTML = products.map(p => `
-        <div class="group bg-white rounded-2xl border border-slate-100 shadow-xs hover:shadow-lg transition-all duration-200 overflow-hidden flex flex-col">
-            <div class="relative h-48 bg-slate-100 overflow-hidden">
-                <img src="${p.image}" alt="${p.name}" loading="lazy" class="w-full h-full object-cover group-hover:scale-105 transition duration-300">
-                ${p.badge ? `<span class="absolute top-3 left-3 bg-emerald-600/95 backdrop-blur-xs text-white text-[11px] font-bold px-2.5 py-1 rounded-lg shadow-xs">${p.badge}</span>` : ''}
-            </div>
-            <div class="p-4 flex-1 flex flex-col justify-between">
-                <div>
-                    <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-600">${p.category}</span>
-                    <h4 class="font-bold text-slate-900 text-base mt-0.5 line-clamp-1">${p.name}</h4>
-                    <p class="text-xs font-medium text-slate-500 mt-0.5">${p.unit}</p>
-                </div>
-                <div class="flex items-center justify-between mt-4 pt-3 border-t border-slate-100">
-                    <div>
-                        <span class="text-xs text-slate-400 block">Price</span>
-                        <span class="text-lg font-extrabold text-slate-900">₹${p.price}</span>
-                    </div>
-                    <button onclick="handleAddClick(${p.id})" class="bg-emerald-50 hover:bg-emerald-600 text-emerald-700 hover:text-white border border-emerald-200 hover:border-emerald-600 px-4 py-2 rounded-xl text-sm font-bold transition flex items-center gap-1.5 cursor-pointer">
-                        <i class="fa-solid fa-plus text-xs"></i> Add
-                    </button>
-                </div>
-            </div>
-        </div>
-    `).join('');
-}
-
-function handleAddClick(productId) {
-    const product = allProducts.find(item => item.id === productId);
-    if (product) {
-        addToCart(product);
-    }
-}
-
-function selectCategory(category, clickedBtn) {
-    currentCategory = category;
-    document.querySelectorAll('.cat-btn').forEach(btn => {
-        btn.className = 'cat-btn bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition cursor-pointer';
-    });
-    clickedBtn.className = 'cat-btn bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shadow-xs transition cursor-pointer';
-    filterProducts();
 }
 
 function filterProducts() {
-    const query = document.getElementById('searchInput').value.toLowerCase().trim();
-    const filtered = allProducts.filter(p => {
-        const matchesCat = currentCategory === 'All' || p.category === currentCategory;
-        const matchesSearch = p.name.toLowerCase().includes(query) || p.category.toLowerCase().includes(query);
+    const input = document.getElementById('searchInput');
+    const query = input ? input.value.toLowerCase().trim() : '';
+
+    const filtered = allProducts.filter((product) => {
+        const matchesCat = currentCategory === 'All' || product.category === currentCategory;
+        const matchesSearch =
+            product.name.toLowerCase().includes(query) ||
+            product.category.toLowerCase().includes(query);
         return matchesCat && matchesSearch;
     });
+
     renderProducts(filtered);
+}
+
+function createCartItemRow(item) {
+    const row = document.createElement('div');
+    row.className = 'cart-item';
+
+    const img = document.createElement('img');
+    img.src = item.image;
+    img.alt = item.name;
+
+    const info = document.createElement('div');
+    info.className = 'cart-item-info';
+
+    const title = document.createElement('h4');
+    title.textContent = item.name;
+
+    const sub = document.createElement('p');
+    sub.textContent = `${item.unit} • ₹${item.price} × ${item.quantity} = ₹${item.price * item.quantity}`;
+
+    info.append(title, sub);
+
+    const controls = document.createElement('div');
+    controls.className = 'qty-controls';
+
+    const decBtn = document.createElement('button');
+    decBtn.type = 'button';
+    decBtn.className = 'qty-btn';
+    decBtn.textContent = '-';
+    decBtn.addEventListener('click', () => updateQty(item.id, -1));
+
+    const qtyText = document.createElement('span');
+    qtyText.textContent = String(item.quantity);
+
+    const incBtn = document.createElement('button');
+    incBtn.type = 'button';
+    incBtn.className = 'qty-btn';
+    incBtn.textContent = '+';
+    incBtn.addEventListener('click', () => updateQty(item.id, 1));
+
+    controls.append(decBtn, qtyText, incBtn);
+    row.append(img, info, controls);
+    return row;
 }
 
 async function loadCart() {
     try {
-        const res = await fetch(`${CART_API}/cart`);
+        const res = await fetch(buildServiceUrl(5002, '/cart'));
         if (!res.ok) {
             return;
         }
         const data = await res.json();
-        document.getElementById('cartBadge').innerText = data.total_items || 0;
-        document.getElementById('cartTotal').innerText = `₹${data.total_amount || 0}`;
+        document.getElementById('cartBadge').textContent = String(data.total_items || 0);
+        document.getElementById('cartTotal').textContent = `₹${data.total_amount || 0}`;
 
         const container = document.getElementById('cartItemsContainer');
         if (!data.items || data.items.length === 0) {
-            container.innerHTML = `
-                <div class="text-center py-20 text-slate-400">
-                    <i class="fa-solid fa-basket-shopping text-5xl mb-3 text-slate-200"></i>
-                    <p class="font-bold text-slate-600">Your cart is empty</p>
-                    <p class="text-xs mt-1">Add fresh groceries from the store to begin!</p>
-                </div>`;
+            showMessageBox(container, 'Your cart is empty', 'Add fresh groceries from the store to begin!');
             return;
         }
 
-        container.innerHTML = data.items.map(item => `
-            <div class="flex items-center gap-3.5 bg-slate-50 p-3 rounded-2xl border border-slate-100">
-                <img src="${item.image}" alt="${item.name}" class="w-16 h-16 rounded-xl object-cover bg-white border border-slate-100">
-                <div class="flex-1 min-w-0">
-                    <h5 class="font-bold text-sm text-slate-900 truncate">${item.name}</h5>
-                    <p class="text-xs text-slate-500">${item.unit} • ₹${item.price}</p>
-                    <p class="text-sm font-extrabold text-emerald-700 mt-1">₹${item.price * item.quantity}</p>
-                </div>
-                <div class="flex items-center gap-2 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 shadow-2xs">
-                    <button onclick="updateQty(${item.id}, -1)" class="text-slate-500 hover:text-emerald-600 font-bold px-1 cursor-pointer">-</button>
-                    <span class="text-xs font-extrabold w-4 text-center text-slate-800">${item.quantity}</span>
-                    <button onclick="updateQty(${item.id}, 1)" class="text-slate-500 hover:text-emerald-600 font-bold px-1 cursor-pointer">+</button>
-                </div>
-            </div>
-        `).join('');
+        container.replaceChildren();
+        data.items.forEach((item) => {
+            container.appendChild(createCartItemRow(item));
+        });
     } catch (err) {
         console.warn('Cart sync pending:', err);
     }
@@ -152,7 +227,7 @@ async function loadCart() {
 
 async function addToCart(product) {
     try {
-        const res = await fetch(`${CART_API}/cart/add`, {
+        const res = await fetch(buildServiceUrl(5002, '/cart/add'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(product)
@@ -161,56 +236,74 @@ async function addToCart(product) {
             throw new Error('Failed to add item');
         }
         showToast(`Added ${product.name} to cart`);
-        loadCart();
+        await loadCart();
     } catch (err) {
         console.error('Add to cart error:', err);
-        showToast("Cart Service offline (Port 5002)");
+        showToast('Cart Service offline (Port 5002)');
     }
 }
 
 async function updateQty(id, change) {
     try {
-        await fetch(`${CART_API}/cart/update`, {
+        await fetch(buildServiceUrl(5002, '/cart/update'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id, change })
         });
-        loadCart();
+        await loadCart();
     } catch (err) {
         console.error('Update qty error:', err);
-        showToast("Unable to update cart");
+        showToast('Unable to update cart');
     }
 }
 
 async function checkout() {
-    const total = document.getElementById('cartTotal').innerText;
+    const total = document.getElementById('cartTotal').textContent;
     if (total === '₹0') {
-        showToast("Your cart is empty!");
+        showToast('Your cart is empty!');
         return;
     }
     try {
-        await fetch(`${CART_API}/cart/clear`, { method: 'POST' });
-        loadCart();
-        toggleCart();
-        showToast("Order placed successfully!");
+        await fetch(buildServiceUrl(5002, '/cart/clear'), { method: 'POST' });
+        await loadCart();
+        toggleCart(false);
+        showToast('Order placed successfully!');
     } catch (err) {
         console.error('Checkout error:', err);
-        showToast("Checkout failed. Try again.");
+        showToast('Checkout failed. Try again.');
     }
 }
 
-function toggleCart() {
-    document.getElementById('cartDrawer').classList.toggle('translate-x-full');
-    document.getElementById('cartOverlay').classList.toggle('hidden');
+function toggleCart(forceOpen) {
+    const drawer = document.getElementById('cartDrawer');
+    const overlay = document.getElementById('cartOverlay');
+    const shouldOpen = typeof forceOpen === 'boolean' ? forceOpen : !drawer.classList.contains('open');
+
+    drawer.classList.toggle('open', shouldOpen);
+    overlay.classList.toggle('hidden', !shouldOpen);
 }
 
 function showToast(msg) {
     const toast = document.getElementById('toast');
-    document.getElementById('toastMsg').innerText = msg;
-    toast.classList.remove('opacity-0');
-    setTimeout(() => toast.classList.add('opacity-0'), 2500);
+    toast.textContent = msg;
+    toast.classList.add('show');
+    setTimeout(() => toast.classList.remove('show'), 2500);
 }
 
-checkHealth();
-loadProducts();
-loadCart();
+function bindEvents() {
+    document.getElementById('openCartBtn').addEventListener('click', () => toggleCart(true));
+    document.getElementById('closeCartBtn').addEventListener('click', () => toggleCart(false));
+    document.getElementById('cartOverlay').addEventListener('click', () => toggleCart(false));
+    document.getElementById('checkoutBtn').addEventListener('click', checkout);
+    document.getElementById('searchInput').addEventListener('input', filterProducts);
+
+    document.querySelectorAll('.cat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.cat-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            currentCategory = btn.dataset.category || 'All';
+            filterProducts();
+        });
+    });
+}
+

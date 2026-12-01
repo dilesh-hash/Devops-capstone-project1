@@ -4,143 +4,117 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>FreshKart | Express Microservices Grocery</title>
-    <!-- NOSONAR --><script src="https://cdn.tailwindcss.com"></script>
-    <link rel="stylesheet" href="https://cloudflare.com">
-    <style>
-        @import url('https://googleapis.com');
-        body { font-family: 'Plus Jakarta Sans', sans-serif; }
-        .no-scrollbar::-webkit-scrollbar { display: none; }
-        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    </style>
+    <link rel="stylesheet" href="styles.css">
 </head>
-<body class="bg-slate-50 text-slate-800 antialiased">
+<body>
 
     <!-- Live Microservices Architecture Status Bar -->
-    <div class="bg-emerald-950 text-emerald-100 text-xs py-2 px-4 border-b border-emerald-900">
-        <div class="max-w-7xl mx-auto flex flex-wrap justify-between items-center gap-2">
-            <div class="flex items-center gap-2 font-medium">
-                <i class="fa-solid fa-cubes text-emerald-400"></i>
-                <span>3-Tier Microservices Cluster</span>
+    <div class="status-bar">
+        <div class="container status-inner">
+            <div class="status-title">
+                <span>&#9638; 3-Tier Microservices Cluster</span>
             </div>
-            <div class="flex items-center gap-4 text-[11px] sm:text-xs">
-                <span class="flex items-center gap-1.5">
-                    <span class="h-2 w-2 rounded-full bg-emerald-400"></span> Frontend (:80)
+            <div class="status-badges">
+                <span class="badge-item">
+                    <span class="dot dot-green"></span> Frontend (:80)
                 </span>
-                <span id="status-product" class="flex items-center gap-1.5">
-                    <span class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span> Products (:5001)
+                <span id="status-product" class="badge-item">
+                    <span class="dot dot-amber"></span> Products (:5001)
                 </span>
-                <span id="status-cart" class="flex items-center gap-1.5">
-                    <span class="h-2 w-2 rounded-full bg-amber-400 animate-pulse"></span> Cart + Redis (:5002)
+                <span id="status-cart" class="badge-item">
+                    <span class="dot dot-amber"></span> Cart + Redis (:5002)
                 </span>
             </div>
         </div>
     </div>
 
     <!-- Sticky Header -->
-    <header class="bg-white/95 backdrop-blur-md shadow-xs sticky top-0 z-30 border-b border-slate-100">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
-            <!-- Logo -->
-            <div class="flex items-center gap-2.5">
-                <div class="bg-gradient-to-br from-emerald-500 to-teal-700 text-white w-10 h-10 rounded-xl flex items-center justify-center shadow-sm">
-                    <i class="fa-solid fa-basket-shopping text-lg"></i>
-                </div>
+    <header class="navbar">
+        <div class="container nav-inner">
+            <div class="brand">
+                <div class="brand-logo">&#128722;</div>
                 <div>
-                    <h1 class="text-xl font-extrabold tracking-tight text-slate-900">Fresh<span class="text-emerald-600">Kart</span></h1>
-                    <p class="text-[11px] font-medium text-slate-500 -mt-1">10-Minute Grocery Delivery</p>
+                    <h1 class="brand-name">Fresh<span>Kart</span></h1>
+                    <p class="brand-tagline">10-Minute Grocery Delivery</p>
                 </div>
             </div>
 
-            <!-- Cart Trigger Button -->
-            <button onclick="toggleCart()" class="order-2 md:order-3 relative flex items-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white px-4 py-2.5 rounded-xl font-semibold text-sm transition shadow-sm cursor-pointer">
-                <i class="fa-solid fa-cart-shopping"></i>
-                <span>My Cart</span>
-                <span id="cartBadge" class="bg-white text-emerald-700 text-xs font-extrabold px-2 py-0.5 rounded-full">0</span>
-            </button>
-
-            <!-- Search Bar -->
-            <div class="order-3 md:order-2 w-full md:flex-1 md:max-w-md relative">
-                <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-3 text-slate-400 text-sm"></i>
-                <input type="text" id="searchInput" oninput="filterProducts()" placeholder="Search mangoes, milk, spinach, bread..." 
-                    class="w-full pl-10 pr-4 py-2 bg-slate-100 border border-transparent focus:bg-white focus:border-emerald-500 focus:ring-2 focus:ring-emerald-200 rounded-xl text-sm transition outline-none">
+            <div class="search-box">
+                <input type="search" id="searchInput" placeholder="Search mangoes, milk, spinach, bread..." aria-label="Search groceries">
             </div>
+
+            <button type="button" id="openCartBtn" class="cart-btn">
+                <span>My Cart</span>
+                <span id="cartBadge" class="cart-count">0</span>
+            </button>
         </div>
     </header>
 
     <!-- Hero Banner -->
-    <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
-        <div class="bg-gradient-to-r from-emerald-600 via-emerald-700 to-teal-800 rounded-3xl p-6 sm:p-10 text-white flex flex-col md:flex-row items-center justify-between shadow-lg relative overflow-hidden">
-            <div class="max-w-xl space-y-3 z-10">
-                <span class="inline-flex items-center gap-1.5 bg-white/15 backdrop-blur-xs border border-white/20 text-xs font-semibold px-3 py-1 rounded-full">
-                    <i class="fa-solid fa-bolt text-amber-300"></i> Farm Fresh & Organic
-                </span>
-                <h2 class="text-2xl sm:text-4xl font-extrabold leading-tight tracking-tight">Daily Essentials Delivered Fresh to Your Door</h2>
-                <p class="text-emerald-100 text-sm sm:text-base">Handpicked seasonal fruits, farm vegetables, and pure dairy products—powered by containerized microservices.</p>
+    <section class="container hero-wrapper">
+        <div class="hero-banner">
+            <div class="hero-text">
+                <span class="hero-pill">&#9889; Farm Fresh &amp; Organic</span>
+                <h2>Daily Essentials Delivered Fresh to Your Door</h2>
+                <p>Handpicked seasonal fruits, farm vegetables, and pure dairy products—powered by containerized microservices.</p>
             </div>
-            <div class="hidden md:flex items-center justify-center text-8xl select-none drop-shadow-md">
-                🥑
-            </div>
+            <div class="hero-emoji" aria-hidden="true">&#129361;</div>
         </div>
     </section>
 
     <!-- Main Store Section -->
-    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <!-- Category Pills -->
-        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar pb-4 mb-6">
-            <button onclick="selectCategory('All', this)" class="cat-btn bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap shadow-xs transition cursor-pointer">All Items</button>
-            <button onclick="selectCategory('Fruits', this)" class="cat-btn bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition cursor-pointer">🍎 Fruits</button>
-            <button onclick="selectCategory('Vegetables', this)" class="cat-btn bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition cursor-pointer">🥦 Vegetables</button>
-            <button onclick="selectCategory('Dairy', this)" class="cat-btn bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition cursor-pointer">🥛 Dairy</button>
-            <button onclick="selectCategory('Bakery', this)" class="cat-btn bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition cursor-pointer">🍞 Bakery</button>
-            <button onclick="selectCategory('Pantry', this)" class="cat-btn bg-white text-slate-600 hover:bg-slate-100 border border-slate-200 px-4 py-2 rounded-xl text-sm font-semibold whitespace-nowrap transition cursor-pointer">🫒 Pantry</button>
+    <main class="container main-content">
+        <div id="categoryBar" class="category-bar" role="tablist" aria-label="Grocery Categories">
+            <button type="button" class="cat-btn active" data-category="All">All Items</button>
+            <button type="button" class="cat-btn" data-category="Fruits">&#127822; Fruits</button>
+            <button type="button" class="cat-btn" data-category="Vegetables">&#129382; Vegetables</button>
+            <button type="button" class="cat-btn" data-category="Dairy">&#129371; Dairy</button>
+            <button type="button" class="cat-btn" data-category="Bakery">&#127838; Bakery</button>
+            <button type="button" class="cat-btn" data-category="Pantry">&#129746; Pantry</button>
         </div>
 
-        <!-- Product Grid -->
-        <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
-            <div class="bg-white rounded-2xl p-4 border border-slate-100 animate-pulse h-72"></div>
-            <div class="bg-white rounded-2xl p-4 border border-slate-100 animate-pulse h-72"></div>
-            <div class="bg-white rounded-2xl p-4 border border-slate-100 animate-pulse h-72"></div>
-            <div class="bg-white rounded-2xl p-4 border border-slate-100 animate-pulse h-72"></div>
-        </div>
+        <div id="productGrid" class="product-grid"></div>
     </main>
 
     <!-- Footer -->
-    <footer class="bg-white border-t border-slate-200 mt-12 py-6">
-        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row justify-between items-center gap-2 text-xs text-slate-500">
-            <p class="font-semibold text-slate-700">FreshKart Microservices Store</p>
-            <p>Deployed via Jenkins CI/CD • SonarQube • Trivy • AWS ECR • Ansible</p>
+    <footer class="footer">
+        <div class="container footer-inner">
+            <p class="footer-brand">FreshKart Microservices Store</p>
+            <p>Deployed via Jenkins CI/CD &bull; SonarQube &bull; Trivy &bull; AWS ECR &bull; Ansible</p>
         </div>
     </footer>
 
     <!-- Slide-Over Cart Drawer -->
-    <div id="cartOverlay" onclick="toggleCart()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-40 hidden transition-opacity"></div>
-    <aside id="cartDrawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 transform translate-x-full transition-transform duration-300 flex flex-col">
-        <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-            <div class="flex items-center gap-2.5">
-                <div class="bg-emerald-100 text-emerald-700 w-8 h-8 rounded-lg flex items-center justify-center">
-                    <i class="fa-solid fa-bag-shopping"></i>
-                </div>
-                <div>
-                    <h3 class="font-bold text-base text-slate-900">Your Grocery Cart</h3>
-                    <p class="text-[11px] text-slate-500">Synced with Cart Microservice & Redis</p>
-                </div>
+    <div id="cartOverlay" class="overlay hidden"></div>
+    <aside id="cartDrawer" class="cart-drawer" aria-label="Shopping Cart">
+        <div class="drawer-header">
+            <div>
+                <h3>Your Grocery Cart</h3>
+                <p>Synced with Cart Microservice &amp; Redis</p>
             </div>
-            <button onclick="toggleCart()" class="text-slate-400 hover:text-slate-700 p-2 rounded-lg hover:bg-slate-100 cursor-pointer">
-                <i class="fa-solid fa-xmark text-lg"></i>
+            <button type="button" id="closeCartBtn" class="close-btn" aria-label="Close Cart">&times;</button>
+        </div>
+
+        <div id="cartItemsContainer" class="drawer-body"></div>
+
+        <div class="drawer-footer">
+            <div class="summary-row">
+                <span>Express Delivery</span>
+                <span class="free-text">FREE</span>
+            </div>
+            <div class="summary-row total-row">
+                <span>Grand Total</span>
+                <span id="cartTotal">&#8377;0</span>
+            </div>
+            <button type="button" id="checkoutBtn" class="checkout-btn">
+                Checkout &amp; Place Order &rarr;
             </button>
         </div>
+    </aside>
 
-        <div id="cartItemsContainer" class="flex-1 overflow-y-auto p-5 space-y-3">
-        </div>
+    <!-- Toast Notification -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-        <div class="p-5 border-t border-slate-100 bg-slate-50 space-y-4">
-            <div class="space-y-1.5 text-sm">
-                <div class="flex justify-between text-slate-500">
-                    <span>Express Delivery</span>
-                    <span class="text-emerald-600 font-bold">FREE</span>
-                </div>
-                <div class="flex justify-between text-base font-extrabold text-slate-900 pt-2 border-t border-slate-200">
-                    <span>Grand Total</span>
-                    <span id="cartTotal">₹0</span>
-                </div>
-            </div>
-            <button onclick="checkout()" class="w-full bg-emerald-600 hover:bg-emerald-700 active:scale-98 text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center gap-2 cursor-pointer">
+    <script src="app.js"></script>
+</body>
+</html>
